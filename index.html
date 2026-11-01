@@ -297,7 +297,12 @@ function drawTrend(labels, values, avg) {
   if (avg > max) max = avg;
   if (max <= 0) max = 1;
   function y(v) { return 110 - (v / max) * 90; }
-  function x(i) { return 8 + i * (304 / (values.length - 1)); }
+  // Single-point fix (Boss 2026-11-01): with 1 value, (values.length - 1)
+  // is 0, so the old x() returned NaN and both the line and its label
+  // vanished — only the dashed avg line was visible on the 1st of a
+  // month. A lone point has no line to draw, so centre it and draw a
+  // dot; a polyline with one point renders nothing on its own.
+  function x(i) { return values.length <= 1 ? 160 : 8 + i * (304 / (values.length - 1)); }
   var pts = [];
   for (var i = 0; i < values.length; i++) pts.push(x(i).toFixed(1) + ',' + y(values[i]).toFixed(1));
   var avgY = y(avg).toFixed(1);
@@ -307,6 +312,9 @@ function drawTrend(labels, values, avg) {
     '" stroke="' + hint + '" stroke-dasharray="4 3" stroke-width="1"/>' +
     '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + accent +
     '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  if (values.length === 1) {
+    html += '<circle cx="160" cy="' + y(values[0]).toFixed(1) + '" r="4" fill="' + accent + '"/>';
+  }
   var step = Math.ceil(labels.length / 5);
   for (var i = 0; i < values.length; i += step) {
     html += '<text x="' + x(i).toFixed(1) + '" y="126" font-size="9" fill="' + hint +
