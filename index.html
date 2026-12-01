@@ -34,6 +34,15 @@
   .card .label { font-size: 12px; color: var(--hint); }
   .card .value { font-size: 19px; font-weight: 700; margin-top: 2px; }
   .card .sub { font-size: 12px; color: var(--hint); }
+  /* Boss 2026-12-01: kartu besar Sisa Tabungan, tepat di bawah judul
+     bulan, terpisah dari grid KPI. */
+  .hero { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
+    border-radius: 12px; padding: 14px; margin-bottom: 12px; text-align: center; }
+  .hero .label { font-size: 13px; color: var(--hint); }
+  .hero .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+  .hero .sub { font-size: 12px; color: var(--hint); margin-top: 4px; }
+  .hero.pos .value { color: #2e7d32; }
+  .hero.neg .value { color: #e53935; }
   #insights { list-style: none; padding: 0; margin: 0; }
   #insights li { padding: 6px 0; border-bottom: 1px solid rgba(128,128,128,0.35); }
   #insights li:last-child { border-bottom: 0; }
@@ -104,10 +113,15 @@
 </div>
 
 <div id="dashboard" style="display:none">
+  <div class="hero" id="sisaHero">
+    <div class="label" id="sisaLabel">💰 Sisa Tabungan</div>
+    <div class="value" id="sisaValue">—</div>
+    <div class="sub" id="sisaSub">—</div>
+  </div>
+
   <div class="grid">
     <div class="card"><div class="label">💰 Pemasukan</div><div class="value" id="kpiMasuk">—</div></div>
     <div class="card"><div class="label">💸 Pengeluaran</div><div class="value" id="kpiKeluar">—</div></div>
-    <div class="card"><div class="label">📊 Selisih</div><div class="value" id="kpiSelisih">—</div></div>
     <div class="card"><div class="label">🧾 Transaksi</div><div class="value" id="kpiN">—</div></div>
   </div>
 
@@ -376,8 +390,26 @@ function render(d) {
 
   document.getElementById('kpiMasuk').textContent = rupiah(d.kpi.masuk);
   document.getElementById('kpiKeluar').textContent = rupiah(d.kpi.keluar);
-  document.getElementById('kpiSelisih').textContent = rupiah(d.kpi.selisih);
   document.getElementById('kpiN').textContent = d.kpi.n + ' transaksi';
+
+  // Sisa Tabungan (Boss 2026-12-01): kartu besar di bawah judul bulan,
+  // terpisah dari grid KPI. Selisih periode ini = Pemasukan -
+  // Pengeluaran, jadi angkanya ikut bulan/tahun yang sedang dibuka
+  // (dinamis, diperbarui tiap load). Hijau bila sisa, merah + "Defisit"
+  // bila pengeluaran melebihi pemasukan.
+  var sisa = d.kpi.selisih;
+  var hero = document.getElementById('sisaHero');
+  hero.className = 'hero ' + (sisa < 0 ? 'neg' : 'pos');
+  document.getElementById('sisaLabel').textContent =
+    isYear ? '💰 Sisa Tabungan Tahun ' + d.year.label : '💰 Sisa Tabungan ' + d.month.label;
+  document.getElementById('sisaValue').textContent = (sisa < 0 ? '-' : '') + rupiah(Math.abs(sisa));
+  var pctTxt = '';
+  if (d.kpi.masuk > 0 && sisa >= 0) {
+    pctTxt = ' · ' + Math.round(sisa / d.kpi.masuk * 100) + '% dari pemasukan';
+  }
+  document.getElementById('sisaSub').textContent =
+    (sisa < 0 ? 'Defisit — ' : '') + 'Pemasukan ' + rupiah(d.kpi.masuk) +
+    ' − Pengeluaran ' + rupiah(d.kpi.keluar) + pctTxt;
 
   // Investasi (sederhana, selalu current): emas + investasi lain + total.
   var inv = d.investment || { grams: 0, other_net: 0, price: null, value: null, total: 0 };
