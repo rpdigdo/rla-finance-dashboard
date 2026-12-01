@@ -1,13 +1,20 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Dashboard Keuangan</title>
+<title>Finance Dashboard</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+  /* Sage & Sand (Boss 1 Des 2026, design.md). Reason per token (R-31):
+     bg sage-tinted off-white = low glare, easy on the eyes; white cards
+     with ink borders + hard shadows = the chunky-card identity from the
+     reference; dark sage carries white text (6.03:1) where light sage
+     fails (3.61:1); sand marks the secondary/inactive state. */
   :root {
-    --bg: #ffffff; --text: #222222; --hint: #999999;
-    --secondary: #f1f1f1; --accent: #2481cc; --card: #f8f8f8;
+    --bg: #f3f4ee; --text: #26302a; --hint: #5f6e5c;
+    --secondary: #d9c7a7; --accent: #6f8f6a; --accent-dark: #4a6b45;
+    --card: #ffffff; --ink: #26302a;
+    --pos: #2e7d32; --neg: #e53935; --neg-dark: #c62828;
   }
   * { box-sizing: border-box; }
   body {
@@ -15,76 +22,104 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
       "Helvetica Neue", Arial, sans-serif; font-size: 14px;
   }
-  h2 { font-size: 15px; margin: 16px 0 8px; }
+  h2 { font-size: 15px; font-weight: 800; margin: 16px 0 8px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0;
+    margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0);
+    white-space: nowrap; border: 0; }
   .header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-  .header span { flex: 1; text-align: center; font-weight: 700; font-size: 15px; }
+  .month-label { flex: 1; background: transparent; border: 0; box-shadow: none;
+    font-weight: 800; font-size: 15px; color: var(--text); text-align: center;
+    min-height: 44px; padding: 8px 4px; }
+  .month-label.tappable { cursor: pointer; }
   button {
-    border: 0; border-radius: 8px; background: var(--accent); color: #fff;
-    padding: 8px 12px; font-size: 14px; cursor: pointer;
+    border: 0; border-radius: 10px; background: var(--accent-dark); color: #fff;
+    padding: 8px 12px; font-size: 14px; font-weight: 700; cursor: pointer;
+    min-height: 44px; box-shadow: 2px 2px 0 var(--ink);
   }
-  button:disabled { opacity: 0.4; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+  :focus-visible { outline: 3px solid var(--accent-dark); outline-offset: 2px; }
   .nav-btn { background: var(--secondary); color: var(--text); }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  /* Boss 2026-12-01: kartu Transaksi selebar grid, supaya tidak ada
-     1 kartu sendirian di kiri dengan kanan kosong. */
-  .grid .card.wide { grid-column: 1 / -1; }
-  /* Boss 2026-12-01: menu pilihan bulan — tekan label bulan untuk
+  /* Boss 2026-12-01: KPI Income / Expenses / Transactions in one row
+     of 3 cards, like the 3 stat chips in the reference. This replaces
+     the old rule where the Transactions card spanned the full grid. */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  /* Boss 2026-12-01: menu pilihan bulan - tekan label bulan untuk
      loncat langsung ke bulan tertentu, tanpa ◀ ▶ satu per satu. */
-  #monthLabel.tappable { cursor: pointer; }
-  .month-picker { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
-    border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+  .month-picker { background: var(--card); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 12px; margin-bottom: 12px;
+    box-shadow: 4px 4px 0 var(--ink); }
   .mp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-  .mp-head span { font-weight: 700; font-size: 15px; }
+  .mp-head span { font-weight: 800; font-size: 15px; }
   .mp-head button { padding: 4px 10px; }
   .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mp-grid button { text-align: center; }
-  .mp-grid button.sel { background: var(--accent); color: #fff; }
+  .mp-grid button.sel { background: var(--accent-dark); color: #fff; }
   .mp-year { grid-column: 1 / -1; font-size: 12px; font-weight: 700;
     color: var(--hint); margin-top: 4px; }
-  .card { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
-    border-radius: 10px; padding: 10px 12px; }
-  .section { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
-    border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 10px 12px; box-shadow: 4px 4px 0 var(--ink); }
+  .section { background: var(--card); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 12px; margin-bottom: 12px;
+    box-shadow: 4px 4px 0 var(--ink); }
   .section h2:first-child { margin-top: 0; }
   .section .tx:last-child { border-bottom: 0; }
   .card .label { font-size: 12px; color: var(--hint); }
-  .card .value { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  /* KPI values at 14px with a wrap point after "Rp" and after each
+     thousands dot, so long amounts (Rp98.042.411) wrap only at dots,
+     never mid-digit, in a ~106px card at a 360px viewport. */
+  .card .value { font-size: 14px; font-weight: 700; margin-top: 2px;
+    overflow-wrap: anywhere; line-height: 1.3; }
   .card .sub { font-size: 12px; color: var(--hint); }
-  /* Boss 2026-12-01: kartu besar Sisa Tabungan, tepat di bawah judul
-     bulan, terpisah dari grid KPI. */
-  .hero { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
-    border-radius: 12px; padding: 14px; margin-bottom: 12px; text-align: center;
-    position: relative; }
+  /* Boss 2026-12-01: kartu besar Remaining Savings, tepat di bawah judul
+     bulan, terpisah dari grid KPI. Stays white: the pos/neg value keeps
+     passing contrast on white, which it would not on sand. */
+  .hero { background: var(--card); border: 3px solid var(--ink);
+    border-radius: 20px; padding: 14px; margin-bottom: 12px; text-align: center;
+    position: relative; box-shadow: 4px 4px 0 var(--ink); }
   .hero .label { font-size: 13px; color: var(--hint); }
-  .hero .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
-  .hero.pos .value { color: #2e7d32; }
-  .hero.neg .value { color: #e53935; }
+  .hero .value { font-size: 28px; font-weight: 800; margin-top: 4px; }
+  .hero.pos .value { color: var(--pos); }
+  .hero.neg .value { color: var(--neg); }
   /* Boss 2026-12-01: toggle mata show/hide ala perbankan di kartu
-     Sisa Tabungan — pojok kanan atas kartu, ikon SVG (bukan emoji). */
-  .eye-btn { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px;
-    padding: 6px; border: 0; border-radius: 8px; background: transparent;
+     Remaining Savings - pojok kanan atas kartu, ikon SVG (bukan emoji). */
+  .eye-btn { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px;
+    padding: 6px; border: 0; border-radius: 10px; background: transparent;
     color: var(--hint); cursor: pointer; display: flex; align-items: center;
-    justify-content: center; }
+    justify-content: center; box-shadow: none; }
   .eye-btn svg { width: 22px; height: 22px; }
-  .eye-btn:active { background: rgba(128,128,128,0.15); }
+  .eye-btn:active { background: rgba(38,48,42,0.12); transform: none; }
   /* Boss 2026-12-01: kotak cari transaksi, tepat di bawah hero
-     Sisa Tabungan, terlihat di mode Bulan maupun Tahun. */
+     Remaining Savings, terlihat di mode Bulan maupun Tahun. */
+  .search-label { display: block; font-size: 12px; font-weight: 700;
+    color: var(--hint); margin-bottom: 6px; }
   .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
-  .search-box input { flex: 1; min-width: 0; border: 1px solid rgba(128,128,128,0.35);
-    border-radius: 8px; padding: 8px 10px; font-size: 14px;
-    background: var(--bg); color: var(--text); }
+  .search-box input { flex: 1; min-width: 0; border: 2px solid var(--ink);
+    border-radius: 10px; padding: 8px 10px; font-size: 14px; min-height: 44px;
+    background: var(--card); color: var(--text); }
   .search-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .search-head h2 { margin: 0; }
-  #insights { list-style: none; padding: 0; margin: 0; }
-  #insights li { padding: 6px 0; border-bottom: 1px solid rgba(128,128,128,0.35); }
-  #insights li:last-child { border-bottom: 0; }
+  /* Boss 2026-12-01: donut "Spent on what?" menggantikan section Insight. */
+  .donut-wrap { display: flex; align-items: center; gap: 16px; }
+  .donut-legend { flex: 1; min-width: 0; }
+  .donut-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+  .donut-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid var(--ink); }
+  .donut-name { flex: 1; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .donut-pct { font-weight: 700; }
   .cat-row { margin-bottom: 8px; }
-  .cat-head { display: flex; justify-content: space-between; gap: 8px; }
-  .cat-bar { height: 8px; background: rgba(128,128,128,0.25); border-radius: 4px; margin-top: 3px; }
+  .cat-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  /* With the ::before marker as a flex item, the name span must grow
+     so the marker, name, and amount sit as one row (marker, name left,
+     amount right) instead of spreading apart. */
+  .cat-head > span:first-of-type { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-head > span:last-of-type { flex: 0 0 auto; white-space: nowrap; }
+  .cat-bar { height: 8px; background: rgba(38,48,42,0.18); border-radius: 4px; margin-top: 3px; }
   .cat-fill { height: 8px; background: var(--accent); border-radius: 4px; }
   .tx { display: flex; gap: 8px; align-items: center; padding: 7px 0;
-    border-bottom: 1px solid rgba(128,128,128,0.35); }
-  .code { background: var(--accent); color: #fff; border-radius: 6px;
+    border-bottom: 1px solid rgba(38,48,42,0.18); }
+  .code { background: var(--accent-dark); color: #fff; border-radius: 6px;
     font-size: 12px; font-weight: 700; padding: 3px 6px; min-width: 34px; text-align: center; }
   .tx .mid { flex: 1; min-width: 0; }
   .tx .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -92,125 +127,140 @@
   .amt { font-weight: 700; white-space: nowrap; }
   .msg { text-align: center; color: var(--hint); padding: 24px 8px; }
   .center { text-align: center; margin: 16px 0; }
-  details.tx-group { background: var(--bg); border: 1px solid rgba(128,128,128,0.35);
-    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
-  details.tx-group summary { font-weight: 700; cursor: pointer; list-style-position: inside; }
+  details.tx-group { background: var(--bg); border: 2px solid var(--ink);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  details.tx-group summary { font-weight: 700; cursor: pointer; list-style-position: inside; padding: 6px 0; }
   /* Boss 2026-10-24: box Investasi & Utang collapsible, default tertutup. */
-  details.collapse-box summary { font-size: 15px; font-weight: 700; cursor: pointer; list-style-position: inside; }
+  details.collapse-box summary { font-size: 15px; font-weight: 800; cursor: pointer; list-style-position: inside; padding: 6px 0; }
   details.collapse-box > div { margin-top: 8px; }
   .tx-list { max-height: 240px; overflow-y: auto; margin-top: 8px; padding-right: 4px; }
   /* Boss 2026-11-14: kategori per item collapsible, default tertutup,
      list transaksi scrollable ~10 baris terlihat (~38px/baris). */
   details.cat-group { margin-bottom: 8px; }
-  details.cat-group summary { cursor: pointer; list-style-position: inside; }
+  details.cat-group summary { cursor: pointer; padding: 6px 0; list-style: none; }
+  details.cat-group summary::-webkit-details-marker { display: none; }
+  /* Disclosure marker lives inside .cat-head (a flex row), so it sits
+     on the same line as the name; the native marker would orphan onto
+     its own line above the block-level .cat-head div. */
+  .cat-head::before { content: '▸'; font-size: 12px; color: var(--hint); flex: 0 0 auto; }
   details.cat-group .tx-list { margin-top: 6px; }
   .cat-tx-list { max-height: 380px; overflow-y: auto; margin-top: 6px; padding-right: 4px; }
   .cat-count { font-size: 12px; color: var(--hint); font-weight: 400; }
   .pill { display: inline-block; color: #fff; border-radius: 20px;
     padding: 6px 12px; font-weight: 700; margin-top: 6px; }
-  .pill.loss { background: #e53935; }
-  .pill.gain { background: #2e7d32; }
+  /* Loss pill uses darker red: white on #e53935 is only 4.23:1, white
+     on #c62828 is 5.62:1. Gain pill keeps #2e7d32 (5.13:1). */
+  .pill.loss { background: var(--neg-dark); }
+  .pill.gain { background: var(--pos); }
   .spinner { width: 36px; height: 36px; margin: 0 auto 10px;
-    border: 4px solid rgba(128,128,128,0.25); border-top-color: var(--accent);
+    border: 4px solid rgba(38,48,42,0.18); border-top-color: var(--accent);
     border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .load-bar { height: 8px; background: rgba(128,128,128,0.25); border-radius: 4px;
+  .load-bar { height: 8px; background: rgba(38,48,42,0.18); border-radius: 4px;
     margin: 10px auto 0; max-width: 220px; overflow: hidden; }
   .load-fill { height: 8px; background: var(--accent); border-radius: 4px;
     width: 0%; transition: width 0.15s; }
   .load-pct { font-weight: 700; font-size: 16px; margin-top: 8px; color: var(--text); }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation: none; }
+    .load-fill { transition: none; }
+  }
 </style>
 </head>
 <body>
-<div class="header">
-  <button class="nav-btn" id="prevBtn">◀</button>
-  <span id="monthLabel">—</span>
-  <button class="nav-btn" id="nextBtn">▶</button>
-  <button id="refreshBtn" title="Refresh">🔄</button>
-</div>
+<header class="header">
+  <button class="nav-btn" id="prevBtn" type="button" aria-label="Previous">◀</button>
+  <button class="month-label" id="monthLabel" type="button">-</button>
+  <button class="nav-btn" id="nextBtn" type="button" aria-label="Next">▶</button>
+  <button id="refreshBtn" type="button" title="Refresh" aria-label="Refresh">🔄</button>
+</header>
 <div class="month-picker" id="monthPicker" style="display:none">
-  <div class="mp-head"><span>Pilih bulan</span><button class="nav-btn" id="mpCloseBtn" title="Tutup">✕</button></div>
+  <div class="mp-head"><span>Choose month</span><button class="nav-btn" id="mpCloseBtn" type="button" title="Close" aria-label="Close">✕</button></div>
   <div class="mp-grid" id="mpList"></div>
 </div>
 <div class="center" style="margin:8px 0 4px">
-  <button class="nav-btn" id="periodMonthBtn">Bulan</button>
-  <button class="nav-btn" id="periodYearBtn">Tahun</button>
+  <button class="nav-btn" id="periodMonthBtn" type="button">Month</button>
+  <button class="nav-btn" id="periodYearBtn" type="button">Year</button>
 </div>
 
+<main>
+<h1 class="sr-only">Finance Dashboard</h1>
 <div id="loading" class="msg">
   <div class="spinner"></div>
-  <div>Memuat data…</div>
+  <div>Loading...</div>
   <div class="load-bar"><div class="load-fill" id="loadFill"></div></div>
   <div class="load-pct" id="loadPct">0%</div>
 </div>
 <div id="errorBox" class="msg" style="display:none">
   <div id="errorText"></div>
-  <div class="center"><button id="retryBtn">Coba lagi</button></div>
+  <div class="center"><button id="retryBtn" type="button">Try again</button></div>
 </div>
 
 <div id="dashboard" style="display:none">
   <div class="hero" id="sisaHero">
-    <button class="eye-btn" id="eyeBtn" type="button" title="Tampilkan saldo" aria-label="Tampilkan saldo"></button>
-    <div class="label" id="sisaLabel">💰 Sisa Tabungan</div>
-    <div class="value" id="sisaValue">—</div>
+    <button class="eye-btn" id="eyeBtn" type="button" title="Show balance" aria-label="Show balance"></button>
+    <div class="label" id="sisaLabel">💰 Remaining Savings</div>
+    <div class="value" id="sisaValue">-</div>
   </div>
 
+  <label class="search-label" for="searchInput">Search transactions</label>
   <div class="search-box">
-    <input type="text" id="searchInput" placeholder="🔍 Cari transaksi…" autocomplete="off">
-    <button id="searchBtn">Cari</button>
+    <input type="text" id="searchInput" placeholder="Type a keyword" autocomplete="off">
+    <button id="searchBtn" type="button">Search</button>
   </div>
   <div class="section" id="searchSection" style="display:none">
-    <div class="search-head"><h2 id="searchHeading">🔍 Hasil pencarian</h2><button class="nav-btn" id="searchClearBtn">✕ Bersihkan</button></div>
+    <div class="search-head"><h2 id="searchHeading">Search results</h2><button class="nav-btn" id="searchClearBtn" type="button">✕ Clear</button></div>
     <div class="sub" id="searchCount" style="color:var(--hint);font-size:12px;margin-top:4px"></div>
     <div id="searchResults"></div>
   </div>
 
   <div class="grid">
-    <div class="card"><div class="label">💰 Pemasukan</div><div class="value" id="kpiMasuk">—</div></div>
-    <div class="card"><div class="label">💸 Pengeluaran</div><div class="value" id="kpiKeluar">—</div></div>
-    <div class="card wide"><div class="label">🧾 Transaksi</div><div class="value" id="kpiN">—</div></div>
+    <div class="card"><div class="label">💰 Income</div><div class="value" id="kpiMasuk">-</div></div>
+    <div class="card"><div class="label">💸 Expenses</div><div class="value" id="kpiKeluar">-</div></div>
+    <div class="card"><div class="label">🧾 Transactions</div><div class="value" id="kpiN">-</div></div>
   </div>
 
   <div class="section">
   <details class="collapse-box" id="investmentBox">
-  <summary>💰 Investasi</summary>
+  <summary>💰 Investments</summary>
   <div id="investment"></div>
   </details>
   </div>
 
   <div class="section">
   <details class="collapse-box" id="debtBox">
-  <summary>💳 Utang</summary>
+  <summary>💳 Debt</summary>
   <div id="debt"></div>
   </details>
   </div>
 
   <div class="section">
-  <h2>💡 Insight</h2>
-  <ul id="insights"></ul>
-  <div id="noInsight" class="msg" style="display:none;padding:8px 0">Belum ada insight bulan ini.</div>
+  <h2>Spent on what?</h2>
+  <div id="donutWrap" class="donut-wrap"></div>
+  <div id="noDonut" class="msg" style="display:none;padding:8px 0">No expenses yet.</div>
   </div>
 
   <div class="section">
   <details class="collapse-box" id="categoriesBox">
-  <summary>📂 Kategori pengeluaran</summary>
+  <summary>📂 Expense categories</summary>
   <div id="categories"></div>
-  <div id="noCat" class="msg" style="display:none;padding:8px 0">Belum ada pengeluaran bulan ini.</div>
+  <div id="noCat" class="msg" style="display:none;padding:8px 0">No expenses yet.</div>
   </details>
   </div>
 
   <div class="section">
-  <h2 id="trendHeading">📈 Tren harian</h2>
+  <h2 id="trendHeading">📈 Daily trend</h2>
   <svg id="trendSvg" viewBox="0 0 320 130" width="100%" style="display:block"></svg>
   <div class="sub" style="color:var(--hint);font-size:12px" id="trendAvg"></div>
   </div>
 
   <div class="section" id="txSection">
-  <h2 id="txHeading">🧾 Daftar Transaksi</h2>
+  <h2 id="txHeading">🧾 Transactions</h2>
   <div id="txGroups"></div>
-  <div id="noTx" class="msg" style="display:none;padding:8px 0">Belum ada transaksi bulan ini.</div>
+  <div id="noTx" class="msg" style="display:none;padding:8px 0">No transactions this month.</div>
   </div>
 </div>
+</main>
 
 <script>
 var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
@@ -230,21 +280,32 @@ var hp = hashParams();
 var initData = (tg && tg.initData) ? tg.initData : (hp.tgWebAppData || '');
 // Diisi Bro setelah Workers deploy, sebelum push ke GitHub Pages.
 var API_URL = 'https://rla-finance-dashboard-vercel-test.vercel.app/api/dashboard';
-var themeFromHash = null;
-try { themeFromHash = hp.tgWebAppThemeParams ? JSON.parse(hp.tgWebAppThemeParams) : null; } catch (e) {}
 var today = new Date();
 var selYear = today.getFullYear();
 var selMonth = today.getMonth() + 1;
 var period = 'month';
+// NOTE (Sage & Sand, 2026-12-01): no applyTheme() anymore. The palette is
+// fixed by design.md; Telegram theme params must not override it back to
+// Telegram blue/white, or the chosen palette would never be seen.
+var TYPE_EN = { 'Pemasukan': 'Income', 'Pengeluaran': 'Expenses', 'Utang': 'Debt' };
+var DONUT_COLORS = ['#6f8f6a', '#d9c7a7', '#6a9a94', '#c47b5a', '#7c9bb5', '#9b7fa6'];
+// Emoji per kategori (dekoratif, aria-hidden; dot warna selalu ada dan
+// jadi penanda utama bila kategori tidak ada di map ini).
+var CAT_EMOJI = {
+  'Jajan': '🧋', 'Orang Tua': '👪', 'Hiburan': '🎮', 'Komunikasi': '📱',
+  'Anak': '🧒', 'Kesehatan': '💊', 'Perawatan Diri': '🧴', 'Dapur': '🍳',
+  'Transportasi': '🚌', 'Pakaian': '👕', 'Laundry': '🧺', 'Travel': '✈️',
+  'Makanan & Minuman': '🍽️', 'Rumah': '🏠', 'Investasi': '📈', 'Lainnya': '📦'
+};
 
 function setPeriod(p) {
   period = p;
   hideMonthPicker();
   var mb = document.getElementById('periodMonthBtn');
   var yb = document.getElementById('periodYearBtn');
-  var accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2481cc';
-  var sec = getComputedStyle(document.documentElement).getPropertyValue('--secondary').trim() || '#f1f1f1';
-  var txt = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#222222';
+  var accent = getComputedStyle(document.documentElement).getPropertyValue('--accent-dark').trim() || '#4a6b45';
+  var sec = getComputedStyle(document.documentElement).getPropertyValue('--secondary').trim() || '#d9c7a7';
+  var txt = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#26302a';
   mb.style.background = (p === 'month') ? accent : sec;
   mb.style.color = (p === 'month') ? '#fff' : txt;
   yb.style.background = (p === 'year') ? accent : sec;
@@ -252,22 +313,16 @@ function setPeriod(p) {
   load();
 }
 
-function applyTheme() {
-  var p = (tg && tg.themeParams) ? tg.themeParams : themeFromHash;
-  if (!p) return;
-  var root = document.documentElement.style;
-  if (p.bg_color) root.setProperty('--bg', p.bg_color);
-  if (p.text_color) root.setProperty('--text', p.text_color);
-  if (p.hint_color) root.setProperty('--hint', p.hint_color);
-  if (p.secondary_bg_color) root.setProperty('--secondary', p.secondary_bg_color);
-  if (p.button_color) root.setProperty('--accent', p.button_color);
-  if (p.section_bg_color) root.setProperty('--card', p.section_bg_color);
-}
-
 function rupiah(n) {
   return 'Rp' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
-// Boss 2026-11-14: nominal singkat untuk label tren — 1000 -> 1k,
+// KPI values get a wrap point after "Rp" and after each thousands
+// dot, so they wrap only at dots, never mid-digit; the plain rupiah()
+// stays single-line everywhere else.
+function rupiahWrap(n) {
+  return 'Rp<wbr>' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.<wbr>');
+}
+// Boss 2026-11-14: nominal singkat untuk label tren - 1000 -> 1k,
 // 1.000.000 -> 1m, 1.000.000.000 -> 1b (1 desimal, .0 dibuang).
 function shortNum(n) {
   function fmt(v) { return v.toFixed(1).replace(/\.0$/, ''); }
@@ -300,7 +355,7 @@ function load() {
   hideMonthPicker();
   if (!initData) {
     document.getElementById('loading').style.display = 'none';
-    showError('Dashboard ini hanya bisa dibuka lewat Telegram oleh owner.');
+    showError('This dashboard only opens in Telegram for the owner.');
     return;
   }
   var seq = ++loadSeq;
@@ -339,7 +394,7 @@ function load() {
     // dari header Content-Length Workers (terverifikasi dikirim).
     // Sebagian besar waktu load adalah menunggu server, bukan
     // mengunduh, jadi persen bisa lama di angka kecil lalu melonjak
-    // ke 100% saat balasan tiba — itu wajar, bukan macet.
+    // ke 100% saat balasan tiba - itu wajar, bukan macet.
     var reader = r.body.getReader();
     var chunks = [];
     var received = 0;
@@ -366,7 +421,7 @@ function load() {
   }).catch(function () {
     stopEst();
     if (seq !== loadSeq) return;
-    showError('Gagal memuat data. Periksa koneksi, lalu coba lagi.');
+    showError('Failed to load data. Check your connection, then try again.');
   });
 }
 
@@ -379,15 +434,15 @@ function drawTrend(labels, values, avg) {
   function y(v) { return 110 - (v / max) * 90; }
   // Single-point fix (Boss 2026-11-01): with 1 value, (values.length - 1)
   // is 0, so the old x() returned NaN and both the line and its label
-  // vanished — only the dashed avg line was visible on the 1st of a
+  // vanished - only the dashed avg line was visible on the 1st of a
   // month. A lone point has no line to draw, so centre it and draw a
   // dot; a polyline with one point renders nothing on its own.
   function x(i) { return values.length <= 1 ? 160 : 8 + i * (304 / (values.length - 1)); }
   var pts = [];
   for (var i = 0; i < values.length; i++) pts.push(x(i).toFixed(1) + ',' + y(values[i]).toFixed(1));
   var avgY = y(avg).toFixed(1);
-  var accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2481cc';
-  var hint = getComputedStyle(document.documentElement).getPropertyValue('--hint').trim() || '#999999';
+  var accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#6f8f6a';
+  var hint = getComputedStyle(document.documentElement).getPropertyValue('--hint').trim() || '#5f6e5c';
   var html = '<line x1="8" y1="' + avgY + '" x2="312" y2="' + avgY +
     '" stroke="' + hint + '" stroke-dasharray="4 3" stroke-width="1"/>' +
     '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + accent +
@@ -410,9 +465,64 @@ function drawTrend(labels, values, avg) {
   svg.innerHTML = html;
 }
 
-// ---------- Toggle mata show/hide Sisa Tabungan (Boss, 2026-12-01) ----------
+// ---------- Donut "Spent on what?" (Boss, 2026-12-01) ----------
+// Top 5 expense categories + "Others" (the rest), percentages of the
+// period's expenses, from d.categories (already sorted by amount desc).
+// Center shows total expenses in short form. Renders in Month and
+// Year mode alike. Empty state when there are no expenses.
+function drawDonut(categories, total) {
+  var wrap = document.getElementById('donutWrap');
+  var empty = document.getElementById('noDonut');
+  var cats = (categories || []).slice().sort(function (a, b) { return b.amount - a.amount; });
+  if (!cats.length || !total || total <= 0) {
+    wrap.innerHTML = '';
+    wrap.style.display = 'none';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  wrap.style.display = 'flex';
+  var top = cats.slice(0, 5);
+  var topSum = 0;
+  top.forEach(function (c) { topSum += c.amount; });
+  var slices = top.map(function (c, i) {
+    return { name: c.name, amount: c.amount,
+      pct: total > 0 ? c.amount / total : 0,
+      color: DONUT_COLORS[i % DONUT_COLORS.length] };
+  });
+  if (cats.length > 5 && total - topSum > 0) {
+    slices.push({ name: 'Others', amount: total - topSum,
+      pct: (total - topSum) / total, color: DONUT_COLORS[5] });
+  }
+  var R = 60, C = 2 * Math.PI * R, off = 0;
+  var svg = '<svg viewBox="0 0 160 160" width="120" height="120" role="img" aria-label="Spending breakdown by category">';
+  slices.forEach(function (s) {
+    var len = s.pct * C;
+    var gap = (s.pct >= 0.999) ? 0 : 1.5;
+    var dash = Math.max(len - gap, 0) + ' ' + (C - Math.max(len - gap, 0));
+    svg += '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="' + s.color +
+      '" stroke-width="22" stroke-dasharray="' + dash + '" stroke-dashoffset="' + (-off) +
+      '" transform="rotate(-90 80 80)"/>';
+    off += len;
+  });
+  svg += '<text x="80" y="76" text-anchor="middle" font-size="11" fill="#5f6e5c">total</text>' +
+    '<text x="80" y="96" text-anchor="middle" font-size="16" font-weight="700" fill="#26302a">' +
+    esc(shortNum(total)) + '</text></svg>';
+  var legend = '<div class="donut-legend">';
+  slices.forEach(function (s) {
+    var em = CAT_EMOJI[s.name] || '';
+    legend += '<div class="donut-row"><span class="donut-dot" style="background:' + s.color + '"></span>' +
+      (em ? '<span aria-hidden="true">' + em + '</span>' : '') +
+      '<span class="donut-name">' + esc(s.name) + '</span>' +
+      '<span class="donut-pct">' + Math.round(s.pct * 100) + '%</span></div>';
+  });
+  legend += '</div>';
+  wrap.innerHTML = svg + legend;
+}
+
+// ---------- Toggle mata show/hide Remaining Savings (Boss, 2026-12-01) ----------
 // Ala perbankan: default TERSEMBUNYI saat halaman dibuka. State hidup
-// selama satu sesi halaman — render()/load() membacanya, tidak me-reset.
+// selama satu sesi halaman - render()/load() membacanya, tidak me-reset.
 // Kembali hide hanya saat halaman dimuat ulang dari awal.
 var sisaVisible = false;
 var sisaAmount = null; // nominal terakhir dari render(); null sebelum load pertama
@@ -424,29 +534,29 @@ function renderSisaHero() {
   var val = document.getElementById('sisaValue');
   var btn = document.getElementById('eyeBtn');
   if (sisaAmount == null || !sisaVisible) {
-    // Tersembunyi (atau data belum dimuat): nilai "Rp••••••" (atau '—'
+    // Tersembunyi (atau data belum dimuat): nilai "Rp••••••" (atau '-'
     // bila belum ada data), kartu NETRAL (tanpa pos/neg supaya warna
     // hijau/merah tidak membocorkan surplus/defisit).
     hero.className = 'hero';
-    val.textContent = (sisaAmount == null) ? '—' : 'Rp••••••';
+    val.textContent = (sisaAmount == null) ? '-' : 'Rp••••••';
     btn.innerHTML = EYE_OFF_SVG;
-    btn.title = 'Tampilkan saldo';
-    btn.setAttribute('aria-label', 'Tampilkan saldo');
+    btn.title = 'Show balance';
+    btn.setAttribute('aria-label', 'Show balance');
     return;
   }
   hero.className = 'hero ' + (sisaAmount < 0 ? 'neg' : 'pos');
   val.textContent = (sisaAmount < 0 ? '-' : '') + rupiah(Math.abs(sisaAmount));
   btn.innerHTML = EYE_SVG;
-  btn.title = 'Sembunyikan saldo';
-  btn.setAttribute('aria-label', 'Sembunyikan saldo');
+  btn.title = 'Hide balance';
+  btn.setAttribute('aria-label', 'Hide balance');
 }
 
 function render(d) {
   if (!d || !d.ok) {
     if (d && d.error === 'unauthorized') {
-      showError('Akses ditolak. Dashboard ini hanya bisa dibuka lewat Telegram oleh owner.');
+      showError('Access denied. This dashboard only opens in Telegram for the owner.');
     } else {
-      showError('Gagal memuat data. Periksa koneksi, lalu coba lagi.');
+      showError('Failed to load data. Check your connection, then try again.');
     }
     return;
   }
@@ -459,37 +569,39 @@ function render(d) {
   // bukan pemicu picker.
   var ml = document.getElementById('monthLabel');
   ml.textContent = isYear ? d.year.label : d.month.label + ' ▾';
-  ml.className = isYear ? '' : 'tappable';
+  ml.classList.toggle('tappable', !isYear);
   var isCurrent = isYear
     ? (d.year.year >= today.getFullYear())
     : (d.month.year === today.getFullYear() && d.month.month === today.getMonth() + 1);
   document.getElementById('nextBtn').disabled = isCurrent;
   document.getElementById('trendHeading').textContent =
-    isYear ? '📈 Tren bulanan' : '📈 Tren harian';
+    isYear ? '📈 Monthly trend' : '📈 Daily trend';
   document.getElementById('txHeading').style.display = isYear ? 'none' : 'block';
   document.getElementById('txGroups').style.display = isYear ? 'none' : 'block';
   document.getElementById('txSection').style.display = isYear ? 'none' : 'block';
   document.getElementById('noTx').style.display = 'none';
 
-  document.getElementById('kpiMasuk').textContent = rupiah(d.kpi.masuk);
-  document.getElementById('kpiKeluar').textContent = rupiah(d.kpi.keluar);
-  document.getElementById('kpiN').textContent = d.kpi.n + ' transaksi';
+  document.getElementById('kpiMasuk').innerHTML = rupiahWrap(d.kpi.masuk);
+  document.getElementById('kpiKeluar').innerHTML = rupiahWrap(d.kpi.keluar);
+  // Value is just the number; the "Transactions" label above it says
+  // what it counts, so "42 transactions" would wrap mid-word here.
+  document.getElementById('kpiN').textContent = String(d.kpi.n);
 
-  // Sisa Tabungan (Boss 2026-12-01): KUMULATIF — total Pemasukan -
+  // Remaining Savings (Boss 2026-12-01): KUMULATIF - total Pemasukan -
   // Pengeluaran dari awal data sampai akhir periode yang dibuka
   // (d.kpi.sisa_total dari backend), bukan hanya periode itu, jadi
   // saldonya nyambung antar bulan (Desember sudah termasuk sisa
-  // bulan-bulan sebelumnya). Hijau bila sisa, merah + "Defisit"
-  // bila pengeluaran melebihi pemasukan. Keterangan rumus di bawah
-  // angka DIHAPUS atas permintaan Boss (1 Des 09:40) — hero hanya
-  // menampilkan label + angka. Fallback: bila backend lama belum
-  // mengirim sisa_total, pakai selisih periode itu.
+  // bulan-bulan sebelumnya). Hijau bila sisa, merah bila pengeluaran
+  // melebihi pemasukan. Keterangan rumus di bawah angka DIHAPUS atas
+  // permintaan Boss (1 Des 09:40) - hero hanya menampilkan label +
+  // angka. Fallback: bila backend lama belum mengirim sisa_total,
+  // pakai selisih periode itu.
   var cum = (d.kpi.sisa_total != null);
   var sisa = cum ? d.kpi.sisa_total : d.kpi.selisih;
   sisaAmount = sisa;
   document.getElementById('sisaLabel').textContent =
-    cum ? (isYear ? '💰 Sisa Tabungan s/d ' + d.year.label : '💰 Sisa Tabungan s/d ' + d.month.label)
-        : (isYear ? '💰 Sisa Tabungan Tahun ' + d.year.label : '💰 Sisa Tabungan ' + d.month.label);
+    cum ? (isYear ? '💰 Remaining Savings as of ' + d.year.label : '💰 Remaining Savings as of ' + d.month.label)
+        : (isYear ? '💰 Remaining Savings ' + d.year.label : '💰 Remaining Savings ' + d.month.label);
   // Nilai + warna kartu mengikuti state mata (Boss 2026-12-01):
   // default tersembunyi; renderSisaHero() yang menerapkan keduanya.
   renderSisaHero();
@@ -503,7 +615,7 @@ function render(d) {
   // otomatis tanpa pill.
   function goldPill(gain, gainPct) {
     if (gain == null || gainPct == null) return '';
-    var pctTxt = Math.abs(gainPct).toLocaleString('id-ID',
+    var pctTxt = Math.abs(gainPct).toLocaleString('en-US',
       { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var arrow = gain < 0 ? '↓' : '↑';
     var sign = gain < 0 ? '-' : '+';
@@ -512,11 +624,11 @@ function render(d) {
       + sign + rupiah(Math.abs(gain)) + ' (' + sign + pctTxt + '%)</span></div>';
   }
   function goldRow(label, u, bold) {
-    var gramTxt = String(u.grams).replace('.', ',');
+    var gramTxt = String(u.grams);
     var desc = bold ? '<b>' + label + ': ' + esc(gramTxt) + ' gram</b>'
       : label + ': ' + esc(gramTxt) + ' gram';
-    var amt = bold ? '<b>' + (u.value != null ? rupiah(u.value) : '—') + '</b>'
-      : (u.value != null ? rupiah(u.value) : '—');
+    var amt = bold ? '<b>' + (u.value != null ? rupiah(u.value) : '-') + '</b>'
+      : (u.value != null ? rupiah(u.value) : '-');
     return '<div class="tx"><div class="mid"><div class="desc">' + desc
       + '</div></div><span class="amt">' + amt + '</span></div>'
       + goldPill(u.gain, u.gain_pct);
@@ -525,10 +637,10 @@ function render(d) {
     if (inv.gold_users) {
       // Per-user: satu baris harga sekali, lalu RPD / LA / Total.
       invHtml += '<div class="sub">'
-        + (inv.price ? 'Harga ' + rupiah(inv.price) + '/gram ('
+        + (inv.price ? 'Price ' + rupiah(inv.price) + '/gram ('
                      + (inv.price_source ? esc(inv.price_source) + ', ' : '')
                      + esc(inv.price_date) + ')'
-                     : 'Harga hari ini tidak tersedia')
+                     : "Today's price unavailable")
         + '</div>';
       var gu = inv.gold_users;
       var uR = gu.rpd || { grams: 0, value: null, gain: null, gain_pct: null };
@@ -540,17 +652,17 @@ function render(d) {
     } else {
       // Fallback Worker lama (tanpa gold_users): PERSIS tampilan
       // Emas tunggal + pill lama, tidak diubah, tidak dihapus.
-      var gramTxt = String(inv.grams).replace('.', ',');
-      invHtml += '<div class="tx"><div class="mid"><div class="desc">Emas: '
+      var gramTxt = String(inv.grams);
+      invHtml += '<div class="tx"><div class="mid"><div class="desc">Gold: '
         + esc(gramTxt) + ' gram</div><div class="sub">'
-        + (inv.price ? 'Harga ' + rupiah(inv.price) + '/gram ('
+        + (inv.price ? 'Price ' + rupiah(inv.price) + '/gram ('
                      + (inv.price_source ? esc(inv.price_source) + ', ' : '')
                      + esc(inv.price_date) + ')'
-                     : 'Harga hari ini tidak tersedia')
+                     : "Today's price unavailable")
         + '</div></div><span class="amt">'
-        + (inv.value != null ? rupiah(inv.value) : '—') + '</span></div>';
+        + (inv.value != null ? rupiah(inv.value) : '-') + '</span></div>';
       if (inv.gain != null && inv.gain_pct != null) {
-        var pctTxt = Math.abs(inv.gain_pct).toLocaleString('id-ID',
+        var pctTxt = Math.abs(inv.gain_pct).toLocaleString('en-US',
           { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         var arrow = inv.gain < 0 ? '↓' : '↑';
         var sign = inv.gain < 0 ? '-' : '+';
@@ -562,17 +674,17 @@ function render(d) {
     }
   }
   if (inv.other_net !== 0) {
-    invHtml += '<div class="tx"><div class="mid"><div class="desc">Investasi lain</div>'
-      + '<div class="sub">Modal bersih (beli - jual)</div></div>'
+    invHtml += '<div class="tx"><div class="mid"><div class="desc">Other investments</div>'
+      + '<div class="sub">Net capital (buys minus sells)</div></div>'
       + '<span class="amt">' + rupiah(inv.other_net) + '</span></div>';
   }
   if (inv.grams > 0 || inv.other_net !== 0) {
-    invHtml += '<div class="tx"><div class="mid"><div class="desc"><b>Total investasi</b></div></div>'
+    invHtml += '<div class="tx"><div class="mid"><div class="desc"><b>Total investments</b></div></div>'
       + '<span class="amt"><b>' + rupiah(inv.total) + '</b></span></div>';
   } else {
-    invHtml = '<div class="msg" style="padding:8px 0">Belum ada investasi.</div>';
+    invHtml = '<div class="msg" style="padding:8px 0">No investments yet.</div>';
     if (inv.price) {
-      invHtml += '<div class="sub" style="text-align:center">Harga emas'
+      invHtml += '<div class="sub" style="text-align:center">Gold price'
         + (inv.price_source ? ' (' + esc(inv.price_source) + ')' : '') + ': '
         + rupiah(inv.price) + '/gram (' + esc(inv.price_date) + ')</div>';
     }
@@ -580,7 +692,7 @@ function render(d) {
   invEl.innerHTML = invHtml;
 
   // Utang (Boss 2026-10-23, collapsible default tertutup 2026-10-24):
-  // header box selalu tampil, isi disembunyikan sampai diketuk —
+  // header box selalu tampil, isi disembunyikan sampai diketuk -
   // total tetap dirender walau Rp0, tidak pernah dikosongkan di angka 0.
   // Dari balasan POST /dashboard yang sama
   // (tidak ada fetch terpisah). Fallback 0 bila Worker lama belum
@@ -598,14 +710,8 @@ function render(d) {
     '<div class="tx"><div class="mid"><div class="desc"><b>Total</b></div></div>' +
     '<span class="amt"><b>' + debtRupiah(dbt.keluarga) + '</b></span></div>';
 
-  var ins = document.getElementById('insights');
-  ins.innerHTML = '';
-  d.insights.forEach(function (s) {
-    var li = document.createElement('li');
-    li.textContent = s;
-    ins.appendChild(li);
-  });
-  document.getElementById('noInsight').style.display = d.insights.length ? 'none' : 'block';
+  // Donut "Spent on what?" (Boss 2026-12-01) menggantikan Insight.
+  drawDonut(d.categories, d.kpi.keluar);
 
   var cats = document.getElementById('categories');
   cats.innerHTML = '';
@@ -613,7 +719,7 @@ function render(d) {
   // summary tetap menampilkan nama + total + % + jumlah transaksi,
   // isinya list transaksi kategori itu (terbaru dulu, scrollable).
   // Di tampilan Tahun, backend tidak mengirim transactions, jadi
-  // isinya hanya catatan itu — bukan data kosong yang salah.
+  // isinya hanya catatan itu - bukan data kosong yang salah.
   var txAll = d.transactions || [];
   d.categories.forEach(function (c) {
     var det = document.createElement('details');
@@ -624,7 +730,7 @@ function render(d) {
     });
     var sum = document.createElement('summary');
     sum.innerHTML = '<div class="cat-head"><span>' + esc(c.name) +
-      (isYear ? '' : ' <span class="cat-count">(' + items.length + ' transaksi)</span>') +
+      (isYear ? '' : ' <span class="cat-count">(' + items.length + ' transactions)</span>') +
       '</span><span>' + rupiah(c.amount) + ' • ' + Math.round(c.pct * 100) + '%</span></div>' +
       '<div class="cat-bar"><div class="cat-fill" style="width:' + (c.pct * 100).toFixed(1) + '%"></div></div>';
     det.appendChild(sum);
@@ -634,13 +740,13 @@ function render(d) {
       var note = document.createElement('div');
       note.className = 'msg';
       note.style.padding = '8px 0';
-      note.textContent = 'Detail transaksi hanya tersedia di tampilan Bulan.';
+      note.textContent = 'Transaction details are only available in Month view.';
       box.appendChild(note);
     } else if (!items.length) {
       var empty = document.createElement('div');
       empty.className = 'msg';
       empty.style.padding = '8px 0';
-      empty.textContent = 'Belum ada transaksi kategori ini.';
+      empty.textContent = 'No transactions in this category.';
       box.appendChild(empty);
     }
     items.forEach(function (t) {
@@ -658,8 +764,8 @@ function render(d) {
   document.getElementById('noCat').style.display = d.categories.length ? 'none' : 'block';
 
   drawTrend(d.trend.labels, d.trend.values, d.trend.avg);
-  document.getElementById('trendAvg').textContent = 'Rata-rata: ' + rupiah(d.trend.avg)
-    + (isYear ? '/bulan' : '/hari');
+  document.getElementById('trendAvg').textContent = 'Average: ' + rupiah(d.trend.avg)
+    + (isYear ? '/month' : '/day');
 
   var list = d.transactions || d.recent || [];
   var groups = document.getElementById('txGroups');
@@ -680,7 +786,7 @@ function render(d) {
     det.className = 'tx-group';
     det.open = false;
     var sum = document.createElement('summary');
-    sum.textContent = code + ' • ' + items.length + ' transaksi';
+    sum.textContent = code + ' • ' + items.length + ' transactions';
     det.appendChild(sum);
     var box = document.createElement('div');
     box.className = 'tx-list';
@@ -688,13 +794,14 @@ function render(d) {
       var empty = document.createElement('div');
       empty.className = 'msg';
       empty.style.padding = '8px 0';
-      empty.textContent = 'Belum ada transaksi bulan ini.';
+      empty.textContent = 'No transactions this month.';
       box.appendChild(empty);
     }
-    // Boss 2026-12-01: dropdown per jenis di dalam grup orang —
+    // Boss 2026-12-01: dropdown per jenis di dalam grup orang -
     // Pemasukan, Pengeluaran, Utang, hanya jenis yang punya
     // transaksi untuk orang itu, default tertutup, isi terurut
     // tanggal terbaru dulu (items sudah terurut begitu dari backend).
+    // Nama jenis ditampilkan dalam bahasa Inggris (TYPE_EN).
     ['Pemasukan', 'Pengeluaran', 'Utang'].forEach(function (type) {
       var tItems = items.filter(function (t) { return t.type === type; });
       if (!tItems.length) return;
@@ -704,7 +811,7 @@ function render(d) {
       var tSum = document.createElement('summary');
       var tTotal = 0;
       tItems.forEach(function (t) { tTotal += t.amount; });
-      tSum.textContent = type + ' • ' + tItems.length + ' transaksi • ' + rupiah(tTotal);
+      tSum.textContent = (TYPE_EN[type] || type) + ' • ' + tItems.length + ' transactions • ' + rupiah(tTotal);
       tDet.appendChild(tSum);
       var tBox = document.createElement('div');
       tItems.forEach(function (t) {
@@ -736,8 +843,8 @@ function render(d) {
 // bulan depan TIDAK masuk daftar. Hanya aktif di mode Bulan.
 var LIVE_START_YEAR = 2026;
 var LIVE_START_MONTH = 11;
-var MONTHS_FULL_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+var MONTHS_FULL_ID = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Daftar bulan live, terbaru dulu. `now` hanya untuk tes; pemakaian
 // normal memakai `today` (tanggal saat halaman dibuka).
@@ -810,7 +917,7 @@ function doSearch() {
   var seq = ++searchSeq;
   var btn = document.getElementById('searchBtn');
   btn.disabled = true;
-  btn.textContent = 'Mencari…';
+  btn.textContent = 'Searching...';
   fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -818,32 +925,32 @@ function doSearch() {
   }).then(function (r) { return r.json(); }).then(function (d) {
     if (seq !== searchSeq) return;
     btn.disabled = false;
-    btn.textContent = 'Cari';
+    btn.textContent = 'Search';
     if (!d || !d.ok || !d.search) { renderSearchError(); return; }
     renderSearch(d.search, q);
   }).catch(function () {
     if (seq !== searchSeq) return;
     btn.disabled = false;
-    btn.textContent = 'Cari';
+    btn.textContent = 'Search';
     renderSearchError();
   });
 }
 function renderSearchError() {
   document.getElementById('searchSection').style.display = 'block';
-  document.getElementById('searchHeading').textContent = '🔍 Hasil pencarian';
+  document.getElementById('searchHeading').textContent = 'Search results';
   document.getElementById('searchCount').textContent = '';
   document.getElementById('searchResults').innerHTML =
-    '<div class="msg" style="padding:8px 0">Pencarian gagal. Periksa koneksi, lalu coba lagi.</div>';
+    '<div class="msg" style="padding:8px 0">Search failed. Check your connection, then try again.</div>';
 }
 function renderSearch(s, q) {
   document.getElementById('searchSection').style.display = 'block';
-  document.getElementById('searchHeading').textContent = '🔍 Hasil pencarian';
+  document.getElementById('searchHeading').textContent = 'Search results';
   var total = s.total || 0;
   var shown = (s.results || []).length;
   document.getElementById('searchCount').textContent =
     total > 0
-      ? 'Ditemukan ' + total + ' transaksi untuk "' + q + '"' + (total > shown ? ' (menampilkan ' + shown + ' teratas)' : '')
-      : 'Tidak ditemukan transaksi dengan kata kunci "' + q + '".';
+      ? 'Found ' + total + ' transactions for "' + q + '"' + (total > shown ? ' (showing top ' + shown + ')' : '')
+      : 'No transactions found for "' + q + '".';
   var box = document.getElementById('searchResults');
   box.innerHTML = '';
   (s.results || []).forEach(function (t) {
@@ -901,7 +1008,6 @@ document.getElementById('eyeBtn').addEventListener('click', function () {
   renderSisaHero();
 });
 
-applyTheme();
 if (tg) { tg.ready(); tg.expand(); }
 // Ikon mata awal (default tersembunyi) sebelum data pertama dimuat.
 renderSisaHero();
