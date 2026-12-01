@@ -43,7 +43,6 @@
     border-radius: 12px; padding: 14px; margin-bottom: 12px; text-align: center; }
   .hero .label { font-size: 13px; color: var(--hint); }
   .hero .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
-  .hero .sub { font-size: 12px; color: var(--hint); margin-top: 4px; }
   .hero.pos .value { color: #2e7d32; }
   .hero.neg .value { color: #e53935; }
   #insights { list-style: none; padding: 0; margin: 0; }
@@ -119,7 +118,6 @@
   <div class="hero" id="sisaHero">
     <div class="label" id="sisaLabel">💰 Sisa Tabungan</div>
     <div class="value" id="sisaValue">—</div>
-    <div class="sub" id="sisaSub">—</div>
   </div>
 
   <div class="grid">
@@ -400,25 +398,18 @@ function render(d) {
   // (d.kpi.sisa_total dari backend), bukan hanya periode itu, jadi
   // saldonya nyambung antar bulan (Desember sudah termasuk sisa
   // bulan-bulan sebelumnya). Hijau bila sisa, merah + "Defisit"
-  // bila pengeluaran melebihi pemasukan. Fallback: bila backend
-  // lama belum mengirim sisa_total, pakai selisih periode itu.
+  // bila pengeluaran melebihi pemasukan. Keterangan rumus di bawah
+  // angka DIHAPUS atas permintaan Boss (1 Des 09:40) — hero hanya
+  // menampilkan label + angka. Fallback: bila backend lama belum
+  // mengirim sisa_total, pakai selisih periode itu.
   var cum = (d.kpi.sisa_total != null);
   var sisa = cum ? d.kpi.sisa_total : d.kpi.selisih;
-  var cMasuk = cum ? d.kpi.cum_masuk : d.kpi.masuk;
-  var cKeluar = cum ? d.kpi.cum_keluar : d.kpi.keluar;
   var hero = document.getElementById('sisaHero');
   hero.className = 'hero ' + (sisa < 0 ? 'neg' : 'pos');
   document.getElementById('sisaLabel').textContent =
     cum ? (isYear ? '💰 Sisa Tabungan s/d ' + d.year.label : '💰 Sisa Tabungan s/d ' + d.month.label)
         : (isYear ? '💰 Sisa Tabungan Tahun ' + d.year.label : '💰 Sisa Tabungan ' + d.month.label);
   document.getElementById('sisaValue').textContent = (sisa < 0 ? '-' : '') + rupiah(Math.abs(sisa));
-  var pctTxt = '';
-  if (cMasuk > 0 && sisa >= 0) {
-    pctTxt = ' · ' + Math.round(sisa / cMasuk * 100) + '% dari pemasukan';
-  }
-  document.getElementById('sisaSub').textContent =
-    (sisa < 0 ? 'Defisit — ' : '') + (cum ? 'Total pemasukan ' : 'Pemasukan ') + rupiah(cMasuk) +
-    ' − ' + (cum ? 'Total pengeluaran ' : 'Pengeluaran ') + rupiah(cKeluar) + pctTxt;
 
   // Investasi (sederhana, selalu current): emas + investasi lain + total.
   var inv = d.investment || { grams: 0, other_net: 0, price: null, value: null, total: 0 };
