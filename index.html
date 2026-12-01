@@ -58,6 +58,14 @@
   .hero .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
   .hero.pos .value { color: #2e7d32; }
   .hero.neg .value { color: #e53935; }
+  /* Boss 2026-12-01: kotak cari transaksi, tepat di bawah hero
+     Sisa Tabungan, terlihat di mode Bulan maupun Tahun. */
+  .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
+  .search-box input { flex: 1; min-width: 0; border: 1px solid rgba(128,128,128,0.35);
+    border-radius: 8px; padding: 8px 10px; font-size: 14px;
+    background: var(--bg); color: var(--text); }
+  .search-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .search-head h2 { margin: 0; }
   #insights { list-style: none; padding: 0; margin: 0; }
   #insights li { padding: 6px 0; border-bottom: 1px solid rgba(128,128,128,0.35); }
   #insights li:last-child { border-bottom: 0; }
@@ -135,6 +143,16 @@
   <div class="hero" id="sisaHero">
     <div class="label" id="sisaLabel">💰 Sisa Tabungan</div>
     <div class="value" id="sisaValue">—</div>
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="🔍 Cari transaksi…" autocomplete="off">
+    <button id="searchBtn">Cari</button>
+  </div>
+  <div class="section" id="searchSection" style="display:none">
+    <div class="search-head"><h2 id="searchHeading">🔍 Hasil pencarian</h2><button class="nav-btn" id="searchClearBtn">✕ Bersihkan</button></div>
+    <div class="sub" id="searchCount" style="color:var(--hint);font-size:12px;margin-top:4px"></div>
+    <div id="searchResults"></div>
   </div>
 
   <div class="grid">
@@ -717,6 +735,77 @@ function pickMonth(y, m) {
   load();
 }
 
+// ---------- Cari transaksi (Boss, 2026-12-01) ----------
+// Kotak cari di bawah hero; hanya mencari saat tombol Cari ditekan
+// atau Enter (bukan tiap ketik, hemat request). Hasil tampil di
+// section sendiri; tampilan bulanan di bawahnya tidak diubah.
+// searchSeq: jawaban pencarian lama diabaikan bila sudah ada
+// pencarian baru (sama seperti loadSeq di load()).
+var searchSeq = 0;
+function doSearch() {
+  var input = document.getElementById('searchInput');
+  var q = input.value.trim();
+  if (!q) { clearSearch(); return; }
+  var seq = ++searchSeq;
+  var btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  btn.textContent = 'Mencari…';
+  fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ initData: initData, year: selYear, month: selMonth, period: period, q: q })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (seq !== searchSeq) return;
+    btn.disabled = false;
+    btn.textContent = 'Cari';
+    if (!d || !d.ok || !d.search) { renderSearchError(); return; }
+    renderSearch(d.search, q);
+  }).catch(function () {
+    if (seq !== searchSeq) return;
+    btn.disabled = false;
+    btn.textContent = 'Cari';
+    renderSearchError();
+  });
+}
+function renderSearchError() {
+  document.getElementById('searchSection').style.display = 'block';
+  document.getElementById('searchHeading').textContent = '🔍 Hasil pencarian';
+  document.getElementById('searchCount').textContent = '';
+  document.getElementById('searchResults').innerHTML =
+    '<div class="msg" style="padding:8px 0">Pencarian gagal. Periksa koneksi, lalu coba lagi.</div>';
+}
+function renderSearch(s, q) {
+  document.getElementById('searchSection').style.display = 'block';
+  document.getElementById('searchHeading').textContent = '🔍 Hasil pencarian';
+  var total = s.total || 0;
+  var shown = (s.results || []).length;
+  document.getElementById('searchCount').textContent =
+    total > 0
+      ? 'Ditemukan ' + total + ' transaksi untuk "' + q + '"' + (total > shown ? ' (menampilkan ' + shown + ' teratas)' : '')
+      : 'Tidak ditemukan transaksi dengan kata kunci "' + q + '".';
+  var box = document.getElementById('searchResults');
+  box.innerHTML = '';
+  (s.results || []).forEach(function (t) {
+    // Format baris sama seperti Daftar Transaksi, ditambah badge
+    // pemilik (RPD/LA) karena hasil cari mencakup kedua aktor.
+    // Berutang (Type Utang) tanpa tanda +/-, seperti di sana.
+    var sign = t.type === 'Pemasukan' ? '+' : (t.type === 'Utang' ? '' : '-');
+    var row = document.createElement('div');
+    row.className = 'tx';
+    row.innerHTML = '<span class="code">' + esc(t.code || '?') + '</span><div class="mid">' +
+      '<div class="desc">' + esc(t.desc || t.cat) + '</div>' +
+      '<div class="sub">' + esc(t.date) + ' • ' + esc(t.cat) + '</div></div>' +
+      '<span class="amt">' + sign + rupiah(t.amount) + '</span>';
+    box.appendChild(row);
+  });
+}
+function clearSearch() {
+  searchSeq++;
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchSection').style.display = 'none';
+  document.getElementById('searchResults').innerHTML = '';
+}
+
 function shiftMonth(delta) {
   if (period === 'year') {
     selYear += delta;
@@ -741,6 +830,11 @@ document.getElementById('monthLabel').addEventListener('click', function () {
   toggleMonthPicker();
 });
 document.getElementById('mpCloseBtn').addEventListener('click', hideMonthPicker);
+document.getElementById('searchBtn').addEventListener('click', doSearch);
+document.getElementById('searchInput').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') doSearch();
+});
+document.getElementById('searchClearBtn').addEventListener('click', clearSearch);
 
 applyTheme();
 if (tg) { tg.ready(); tg.expand(); }
