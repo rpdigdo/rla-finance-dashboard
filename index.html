@@ -28,6 +28,19 @@
   /* Boss 2026-12-01: kartu Transaksi selebar grid, supaya tidak ada
      1 kartu sendirian di kiri dengan kanan kosong. */
   .grid .card.wide { grid-column: 1 / -1; }
+  /* Boss 2026-12-01: menu pilihan bulan — tekan label bulan untuk
+     loncat langsung ke bulan tertentu, tanpa ◀ ▶ satu per satu. */
+  #monthLabel.tappable { cursor: pointer; }
+  .month-picker { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
+    border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+  .mp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .mp-head span { font-weight: 700; font-size: 15px; }
+  .mp-head button { padding: 4px 10px; }
+  .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mp-grid button { text-align: center; }
+  .mp-grid button.sel { background: var(--accent); color: #fff; }
+  .mp-year { grid-column: 1 / -1; font-size: 12px; font-weight: 700;
+    color: var(--hint); margin-top: 4px; }
   .card { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
     border-radius: 10px; padding: 10px 12px; }
   .section { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
@@ -97,6 +110,10 @@
   <span id="monthLabel">—</span>
   <button class="nav-btn" id="nextBtn">▶</button>
   <button id="refreshBtn" title="Refresh">🔄</button>
+</div>
+<div class="month-picker" id="monthPicker" style="display:none">
+  <div class="mp-head"><span>Pilih bulan</span><button class="nav-btn" id="mpCloseBtn" title="Tutup">✕</button></div>
+  <div class="mp-grid" id="mpList"></div>
 </div>
 <div class="center" style="margin:8px 0 4px">
   <button class="nav-btn" id="periodMonthBtn">Bulan</button>
@@ -194,6 +211,7 @@ var period = 'month';
 
 function setPeriod(p) {
   period = p;
+  hideMonthPicker();
   var mb = document.getElementById('periodMonthBtn');
   var yb = document.getElementById('periodYearBtn');
   var accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2481cc';
@@ -251,6 +269,7 @@ function setLoadPct(p) {
 // tidak tertukar dengan load terbaru.
 var loadSeq = 0;
 function load() {
+  hideMonthPicker();
   if (!initData) {
     document.getElementById('loading').style.display = 'none';
     showError('Dashboard ini hanya bisa dibuka lewat Telegram oleh owner.');
@@ -376,8 +395,12 @@ function render(d) {
   document.getElementById('errorBox').style.display = 'none';
   document.getElementById('dashboard').style.display = 'block';
   var isYear = (d.period === 'year');
-  document.getElementById('monthLabel').textContent =
-    isYear ? d.year.label : d.month.label;
+  // Label bulan bisa ditekan hanya di mode Bulan (Boss 2026-12-01):
+  // chevron ▾ menandai bisa ditekan; di mode Tahun label polos dan
+  // bukan pemicu picker.
+  var ml = document.getElementById('monthLabel');
+  ml.textContent = isYear ? d.year.label : d.month.label + ' ▾';
+  ml.className = isYear ? '' : 'tappable';
   var isCurrent = isYear
     ? (d.year.year >= today.getFullYear())
     : (d.month.year === today.getFullYear() && d.month.month === today.getMonth() + 1);
@@ -627,6 +650,73 @@ function render(d) {
     (isYear || list.length) ? 'none' : 'block';
 }
 
+// ---------- Menu pilihan bulan (Boss, 2026-12-01) ----------
+// Tekan label bulan -> panel berisi bulan-bulan live (Nov 2026 s/d
+// bulan berjalan, terbaru dulu), supaya bisa loncat langsung tanpa
+// ◀ ▶ satu per satu. Live per November: Oktober 2026 (trial) dan
+// bulan depan TIDAK masuk daftar. Hanya aktif di mode Bulan.
+var LIVE_START_YEAR = 2026;
+var LIVE_START_MONTH = 11;
+var MONTHS_FULL_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+// Daftar bulan live, terbaru dulu. `now` hanya untuk tes; pemakaian
+// normal memakai `today` (tanggal saat halaman dibuka).
+function buildMonthList(now) {
+  var d = now || today;
+  var y = d.getFullYear(), m = d.getMonth() + 1;
+  var out = [];
+  while (y > LIVE_START_YEAR || (y === LIVE_START_YEAR && m >= LIVE_START_MONTH)) {
+    out.push({ y: y, m: m, label: MONTHS_FULL_ID[m - 1] + ' ' + y });
+    m--;
+    if (m < 1) { m = 12; y--; }
+  }
+  return out;
+}
+
+function hideMonthPicker() {
+  var p = document.getElementById('monthPicker');
+  if (p) p.style.display = 'none';
+}
+
+function openMonthPicker(now) {
+  var months = buildMonthList(now);
+  var wrap = document.getElementById('mpList');
+  wrap.innerHTML = '';
+  // Year-aware: heading tahun hanya bila daftar melewati lebih dari
+  // satu tahun; satu tahun saja tampil polos tanpa heading.
+  var multiYear = months.length > 0 && months[0].y !== months[months.length - 1].y;
+  var lastYear = null;
+  months.forEach(function (mo) {
+    if (multiYear && mo.y !== lastYear) {
+      lastYear = mo.y;
+      var h = document.createElement('div');
+      h.className = 'mp-year';
+      h.textContent = String(mo.y);
+      wrap.appendChild(h);
+    }
+    var b = document.createElement('button');
+    b.className = 'nav-btn' + ((mo.y === selYear && mo.m === selMonth) ? ' sel' : '');
+    b.textContent = mo.label;
+    b.addEventListener('click', function () { pickMonth(mo.y, mo.m); });
+    wrap.appendChild(b);
+  });
+  document.getElementById('monthPicker').style.display = 'block';
+}
+
+function toggleMonthPicker() {
+  var p = document.getElementById('monthPicker');
+  if (p.style.display === 'block') hideMonthPicker();
+  else openMonthPicker();
+}
+
+function pickMonth(y, m) {
+  selYear = y;
+  selMonth = m;
+  hideMonthPicker();
+  load();
+}
+
 function shiftMonth(delta) {
   if (period === 'year') {
     selYear += delta;
@@ -645,6 +735,12 @@ document.getElementById('refreshBtn').addEventListener('click', load);
 document.getElementById('retryBtn').addEventListener('click', load);
 document.getElementById('periodMonthBtn').addEventListener('click', function () { setPeriod('month'); });
 document.getElementById('periodYearBtn').addEventListener('click', function () { setPeriod('year'); });
+// Label bulan hanya pemicu picker di mode Bulan; di mode Tahun diam.
+document.getElementById('monthLabel').addEventListener('click', function () {
+  if (period !== 'month') return;
+  toggleMonthPicker();
+});
+document.getElementById('mpCloseBtn').addEventListener('click', hideMonthPicker);
 
 applyTheme();
 if (tg) { tg.ready(); tg.expand(); }
