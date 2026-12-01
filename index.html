@@ -25,6 +25,9 @@
   button:disabled { opacity: 0.4; }
   .nav-btn { background: var(--secondary); color: var(--text); }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  /* Boss 2026-12-01: kartu Transaksi selebar grid, supaya tidak ada
+     1 kartu sendirian di kiri dengan kanan kosong. */
+  .grid .card.wide { grid-column: 1 / -1; }
   .card { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
     border-radius: 10px; padding: 10px 12px; }
   .section { background: var(--card); border: 1px solid rgba(128,128,128,0.35);
@@ -122,7 +125,7 @@
   <div class="grid">
     <div class="card"><div class="label">💰 Pemasukan</div><div class="value" id="kpiMasuk">—</div></div>
     <div class="card"><div class="label">💸 Pengeluaran</div><div class="value" id="kpiKeluar">—</div></div>
-    <div class="card"><div class="label">🧾 Transaksi</div><div class="value" id="kpiN">—</div></div>
+    <div class="card wide"><div class="label">🧾 Transaksi</div><div class="value" id="kpiN">—</div></div>
   </div>
 
   <div class="section">
@@ -392,24 +395,30 @@ function render(d) {
   document.getElementById('kpiKeluar').textContent = rupiah(d.kpi.keluar);
   document.getElementById('kpiN').textContent = d.kpi.n + ' transaksi';
 
-  // Sisa Tabungan (Boss 2026-12-01): kartu besar di bawah judul bulan,
-  // terpisah dari grid KPI. Selisih periode ini = Pemasukan -
-  // Pengeluaran, jadi angkanya ikut bulan/tahun yang sedang dibuka
-  // (dinamis, diperbarui tiap load). Hijau bila sisa, merah + "Defisit"
-  // bila pengeluaran melebihi pemasukan.
-  var sisa = d.kpi.selisih;
+  // Sisa Tabungan (Boss 2026-12-01): KUMULATIF — total Pemasukan -
+  // Pengeluaran dari awal data sampai akhir periode yang dibuka
+  // (d.kpi.sisa_total dari backend), bukan hanya periode itu, jadi
+  // saldonya nyambung antar bulan (Desember sudah termasuk sisa
+  // bulan-bulan sebelumnya). Hijau bila sisa, merah + "Defisit"
+  // bila pengeluaran melebihi pemasukan. Fallback: bila backend
+  // lama belum mengirim sisa_total, pakai selisih periode itu.
+  var cum = (d.kpi.sisa_total != null);
+  var sisa = cum ? d.kpi.sisa_total : d.kpi.selisih;
+  var cMasuk = cum ? d.kpi.cum_masuk : d.kpi.masuk;
+  var cKeluar = cum ? d.kpi.cum_keluar : d.kpi.keluar;
   var hero = document.getElementById('sisaHero');
   hero.className = 'hero ' + (sisa < 0 ? 'neg' : 'pos');
   document.getElementById('sisaLabel').textContent =
-    isYear ? '💰 Sisa Tabungan Tahun ' + d.year.label : '💰 Sisa Tabungan ' + d.month.label;
+    cum ? (isYear ? '💰 Sisa Tabungan s/d ' + d.year.label : '💰 Sisa Tabungan s/d ' + d.month.label)
+        : (isYear ? '💰 Sisa Tabungan Tahun ' + d.year.label : '💰 Sisa Tabungan ' + d.month.label);
   document.getElementById('sisaValue').textContent = (sisa < 0 ? '-' : '') + rupiah(Math.abs(sisa));
   var pctTxt = '';
-  if (d.kpi.masuk > 0 && sisa >= 0) {
-    pctTxt = ' · ' + Math.round(sisa / d.kpi.masuk * 100) + '% dari pemasukan';
+  if (cMasuk > 0 && sisa >= 0) {
+    pctTxt = ' · ' + Math.round(sisa / cMasuk * 100) + '% dari pemasukan';
   }
   document.getElementById('sisaSub').textContent =
-    (sisa < 0 ? 'Defisit — ' : '') + 'Pemasukan ' + rupiah(d.kpi.masuk) +
-    ' − Pengeluaran ' + rupiah(d.kpi.keluar) + pctTxt;
+    (sisa < 0 ? 'Defisit — ' : '') + (cum ? 'Total pemasukan ' : 'Pemasukan ') + rupiah(cMasuk) +
+    ' − ' + (cum ? 'Total pengeluaran ' : 'Pengeluaran ') + rupiah(cKeluar) + pctTxt;
 
   // Investasi (sederhana, selalu current): emas + investasi lain + total.
   var inv = d.investment || { grams: 0, other_net: 0, price: null, value: null, total: 0 };
