@@ -289,13 +289,17 @@ var period = 'month';
 // Telegram blue/white, or the chosen palette would never be seen.
 var TYPE_EN = { 'Pemasukan': 'Income', 'Pengeluaran': 'Expenses', 'Utang': 'Debt' };
 var DONUT_COLORS = ['#6f8f6a', '#d9c7a7', '#6a9a94', '#c47b5a', '#7c9bb5', '#9b7fa6'];
-// Emoji per kategori (dekoratif, aria-hidden; dot warna selalu ada dan
-// jadi penanda utama bila kategori tidak ada di map ini).
+// Emoji per kategori (dekoratif, aria-hidden; dot warna selalu ada).
+// Semua kategori yang bisa muncul di donut ada di map ini, termasuk
+// 'Utang' (cicilan utang tercatat sebagai Pengeluaran) dan 'Others'
+// (gabungan sisa). Kategori di luar daftar (mis. nama lama di data)
+// tetap dapat ikon lewat fallback '🏷️', jadi tidak ada baris tanpa ikon.
 var CAT_EMOJI = {
   'Jajan': '🧋', 'Orang Tua': '👪', 'Hiburan': '🎮', 'Komunikasi': '📱',
   'Anak': '🧒', 'Kesehatan': '💊', 'Perawatan Diri': '🧴', 'Dapur': '🍳',
   'Transportasi': '🚌', 'Pakaian': '👕', 'Laundry': '🧺', 'Travel': '✈️',
-  'Makanan & Minuman': '🍽️', 'Rumah': '🏠', 'Investasi': '📈', 'Lainnya': '📦'
+  'Makanan & Minuman': '🍽️', 'Rumah': '🏠', 'Investasi': '📈', 'Lainnya': '📦',
+  'Utang': '💳', 'Others': '🗂️'
 };
 
 function setPeriod(p) {
@@ -510,9 +514,9 @@ function drawDonut(categories, total) {
     esc(shortNum(total)) + '</text></svg>';
   var legend = '<div class="donut-legend">';
   slices.forEach(function (s) {
-    var em = CAT_EMOJI[s.name] || '';
+    var em = CAT_EMOJI[s.name] || '🏷️';
     legend += '<div class="donut-row"><span class="donut-dot" style="background:' + s.color + '"></span>' +
-      (em ? '<span aria-hidden="true">' + em + '</span>' : '') +
+      '<span aria-hidden="true">' + em + '</span>' +
       '<span class="donut-name">' + esc(s.name) + '</span>' +
       '<span class="donut-pct">' + Math.round(s.pct * 100) + '%</span></div>';
   });
