@@ -649,17 +649,36 @@ function render(d) {
       empty.textContent = 'Belum ada transaksi bulan ini.';
       box.appendChild(empty);
     }
-    items.forEach(function (t) {
-      // Berutang (Type Utang) bukan pemasukan maupun pengeluaran:
-      // tanpa tanda +/-, hanya nominal + kategori Utang.
-      var sign = t.type === 'Pemasukan' ? '+' : (t.type === 'Utang' ? '' : '-');
-      var row = document.createElement('div');
-      row.className = 'tx';
-      row.innerHTML = '<div class="mid">' +
-        '<div class="desc">' + esc(t.desc || t.cat) + '</div>' +
-        '<div class="sub">' + esc(t.date) + ' • ' + esc(t.cat) + '</div></div>' +
-        '<span class="amt">' + sign + rupiah(t.amount) + '</span>';
-      box.appendChild(row);
+    // Boss 2026-12-01: dropdown per jenis di dalam grup orang —
+    // Pemasukan, Pengeluaran, Utang, hanya jenis yang punya
+    // transaksi untuk orang itu, default tertutup, isi terurut
+    // tanggal terbaru dulu (items sudah terurut begitu dari backend).
+    ['Pemasukan', 'Pengeluaran', 'Utang'].forEach(function (type) {
+      var tItems = items.filter(function (t) { return t.type === type; });
+      if (!tItems.length) return;
+      var tDet = document.createElement('details');
+      tDet.className = 'tx-group';
+      tDet.open = false;
+      var tSum = document.createElement('summary');
+      var tTotal = 0;
+      tItems.forEach(function (t) { tTotal += t.amount; });
+      tSum.textContent = type + ' • ' + tItems.length + ' transaksi • ' + rupiah(tTotal);
+      tDet.appendChild(tSum);
+      var tBox = document.createElement('div');
+      tItems.forEach(function (t) {
+        // Berutang (Type Utang) bukan pemasukan maupun pengeluaran:
+        // tanpa tanda +/-, hanya nominal + kategori Utang.
+        var sign = t.type === 'Pemasukan' ? '+' : (t.type === 'Utang' ? '' : '-');
+        var row = document.createElement('div');
+        row.className = 'tx';
+        row.innerHTML = '<div class="mid">' +
+          '<div class="desc">' + esc(t.desc || t.cat) + '</div>' +
+          '<div class="sub">' + esc(t.date) + ' • ' + esc(t.cat) + '</div></div>' +
+          '<span class="amt">' + sign + rupiah(t.amount) + '</span>';
+        tBox.appendChild(row);
+      });
+      tDet.appendChild(tBox);
+      box.appendChild(tDet);
     });
     det.appendChild(box);
     groups.appendChild(det);
