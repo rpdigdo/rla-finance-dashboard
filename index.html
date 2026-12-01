@@ -57,6 +57,22 @@
   .mp-grid button.sel { background: var(--accent-dark); color: #fff; }
   .mp-year { grid-column: 1 / -1; font-size: 12px; font-weight: 700;
     color: var(--hint); margin-top: 4px; }
+  /* Boss 2026-12-01: Investments + Debt side by side in one row (2 cols),
+     more compact. align-items: start so the closed box does not stretch
+     when its neighbour opens; each box opens/closes independently. */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin-bottom: 12px; align-items: start; }
+  .duo .section { margin-bottom: 0; min-width: 0; padding: 10px; }
+  .duo details.collapse-box summary { font-size: 14px; }
+  /* Narrow columns (~138px inner at 360px viewport): rows stack -
+     label line, then the amount right-aligned on its own line, so
+     grams and amounts are never clipped or ellipsised away. The price
+     line wraps on its own; pills wrap cleanly inside their own width. */
+  .duo .tx { flex-wrap: wrap; }
+  .duo .tx .mid { flex: 1 1 100%; }
+  .duo .tx .desc { white-space: normal; }
+  .duo .tx .amt { margin-left: auto; }
+  .duo .pill { max-width: 100%; }
   .card { background: var(--card); border: 3px solid var(--ink);
     border-radius: 16px; padding: 10px 12px; box-shadow: 4px 4px 0 var(--ink); }
   .section { background: var(--card); border: 3px solid var(--ink);
@@ -220,6 +236,7 @@
     <div class="card"><div class="label">🧾 Transactions</div><div class="value" id="kpiN">-</div></div>
   </div>
 
+  <div class="duo">
   <div class="section">
   <details class="collapse-box" id="investmentBox">
   <summary>💰 Investments</summary>
@@ -232,6 +249,7 @@
   <summary>💳 Debt</summary>
   <div id="debt"></div>
   </details>
+  </div>
   </div>
 
   <div class="section">
