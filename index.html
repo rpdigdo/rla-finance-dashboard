@@ -60,19 +60,28 @@
   /* Boss 2026-12-01: Investments + Debt side by side in one row (2 cols),
      more compact. align-items: start so the closed box does not stretch
      when its neighbour opens; each box opens/closes independently. */
-  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  .duo { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 8px;
     margin-bottom: 12px; align-items: start; }
   .duo .section { margin-bottom: 0; min-width: 0; padding: 10px; }
   .duo details.collapse-box summary { font-size: 14px; }
-  /* Narrow columns (~138px inner at 360px viewport): rows stack -
-     label line, then the amount right-aligned on its own line, so
-     grams and amounts are never clipped or ellipsised away. The price
-     line wraps on its own; pills wrap cleanly inside their own width. */
+  /* Narrow columns (~154px inner Investments / ~122px Debt at 360px
+     viewport): rows stack - label line, then the amount right-aligned
+     on its own line, so grams and amounts are never clipped or
+     ellipsised away. The price line wraps on its own.
+     Gold gain/loss pills (Boss 2026-12-01): ONE line, right-aligned
+     with the amount above (wrapper text-align: right, pill
+     inline-block content-width). Longest pill ("↑ +Rp1.966.285
+     (+8.69%)") is ~143px at 11px + 4px 8px padding - it does not fit
+     the old 138px inner width, hence the slightly wider Investments
+     column (1.1fr vs 0.9fr). nowrap + no max-width so a pill can
+     never wrap mid-pill; the render test proves the fit. */
   .duo .tx { flex-wrap: wrap; }
   .duo .tx .mid { flex: 1 1 100%; }
   .duo .tx .desc { white-space: normal; }
   .duo .tx .amt { margin-left: auto; }
-  .duo .pill { max-width: 100%; }
+  .duo .pill { max-width: none; white-space: nowrap; font-size: 11px;
+    padding: 4px 8px; }
+  .pill-wrap { text-align: right; }
   .card { background: var(--card); border: 3px solid var(--ink);
     border-radius: 16px; padding: 10px 12px; box-shadow: 4px 4px 0 var(--ink); }
   .section { background: var(--card); border: 3px solid var(--ink);
@@ -642,7 +651,7 @@ function render(d) {
     var arrow = gain < 0 ? '↓' : '↑';
     var sign = gain < 0 ? '-' : '+';
     var cls = gain < 0 ? 'loss' : 'gain';
-    return '<div><span class="pill ' + cls + '">' + arrow + ' '
+    return '<div class="pill-wrap"><span class="pill ' + cls + '">' + arrow + ' '
       + sign + rupiah(Math.abs(gain)) + ' (' + sign + pctTxt + '%)</span></div>';
   }
   function goldRow(label, u, bold) {
@@ -690,7 +699,7 @@ function render(d) {
         var sign = inv.gain < 0 ? '-' : '+';
         var absGain = Math.abs(inv.gain);
         var cls = inv.gain < 0 ? 'loss' : 'gain';
-        invHtml += '<div><span class="pill ' + cls + '">' + arrow + ' '
+        invHtml += '<div class="pill-wrap"><span class="pill ' + cls + '">' + arrow + ' '
           + sign + rupiah(absGain) + ' (' + sign + pctTxt + '%)</span></div>';
       }
     }
