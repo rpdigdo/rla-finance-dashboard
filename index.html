@@ -224,7 +224,7 @@
 <div id="dashboard" style="display:none">
   <div class="hero" id="sisaHero">
     <button class="eye-btn" id="eyeBtn" type="button" title="Show balance" aria-label="Show balance"></button>
-    <div class="label" id="sisaLabel">💰 Remaining Savings</div>
+    <div class="label" id="sisaLabel">💰 Total Balance</div>
     <div class="value" id="sisaValue">-</div>
   </div>
 
@@ -631,8 +631,8 @@ function render(d) {
   var sisa = cum ? d.kpi.sisa_total : d.kpi.selisih;
   sisaAmount = sisa;
   document.getElementById('sisaLabel').textContent =
-    cum ? (isYear ? '💰 Remaining Savings as of ' + d.year.label : '💰 Remaining Savings as of ' + d.month.label)
-        : (isYear ? '💰 Remaining Savings ' + d.year.label : '💰 Remaining Savings ' + d.month.label);
+    cum ? (isYear ? '💰 Total Balance as of ' + d.year.label : '💰 Total Balance as of ' + d.month.label)
+        : (isYear ? '💰 Total Balance ' + d.year.label : '💰 Total Balance ' + d.month.label);
   // Nilai + warna kartu mengikuti state mata (Boss 2026-12-01):
   // default tersembunyi; renderSisaHero() yang menerapkan keduanya.
   renderSisaHero();
